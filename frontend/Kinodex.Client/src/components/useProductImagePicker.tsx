@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@clerk/clerk-react";
 import { Check } from "lucide-react";
+import { API_BASE } from "../utils/api";
 import { PickerButton } from "./PickerButton";
 
 interface ProductImagePickerOptions {
@@ -45,7 +46,6 @@ export function useProductImagePicker({ upc, selected, onSelect }: ProductImageP
     setLoading(true);
     setError("");
     try {
-      const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5156";
       const token = await getToken();
       const response = await fetch(`${API_BASE}/api/upc/lookup/${trimmedUpc}`, {
         headers: { Authorization: `Bearer ${token}` },

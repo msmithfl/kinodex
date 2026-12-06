@@ -81,7 +81,7 @@ Ideas, not planned yet:
 - **TV by season:** the seasons owned against the seasons on Jellyfin (today shows are compared
   as a whole).
 
-## Self-hosting (on hold)
+## Self-hosting
 
 The longer-term goal: Kinodex as an open-source companion to Jellyfin that can also run in one
 Docker container next to it (SQLite, Jellyfin sign-in, the install's own API keys), from the same
@@ -90,9 +90,13 @@ codebase as the hosted site. Plan:
 
 1. Shared API client and React Query: done.
 2. TMDB calls behind the backend: done (`/api/tmdb`).
-3. The API serving the frontend, a Dockerfile, settings read at runtime: not started.
-4. Sign-in that's either Clerk (hosted) or Jellyfin (self-hosted): not started. The Jellyfin
-   sign-in for connecting (above) is a step towards it.
+3. The API serving the frontend, a Dockerfile and docker-compose (with Postgres), set up in `.env`:
+   done ([self-hosting.md](self-hosting.md)). The Clerk publishable key is still built into the
+   web app, so changing it means a rebuild.
+4. Moving off Clerk: self-hosted now still signs in through Clerk (free tier). Next, built-in
+   accounts (and optionally OpenID Connect, or Jellyfin sign-in) so an install needs no outside
+   account; existing data is keyed by Clerk user id, so it needs a way to carry that over. Not
+   started. The Jellyfin sign-in for connecting (above) is a step towards it.
 5. SQLite alongside Postgres: not started.
 6. Posters and product images saved locally: not started.
 7. Jellyfin library features: started (above).

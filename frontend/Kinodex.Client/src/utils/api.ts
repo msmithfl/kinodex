@@ -4,7 +4,9 @@ import { useAuth } from "@clerk/clerk-react";
 // The one place that knows the API's address and how requests are signed in. Pages and hooks
 // call api.get("/collections") etc. instead of building URLs and adding tokens themselves.
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5156";
+// The API's address. Set but empty (the self-hosted Docker build, docs/self-hosting.md): the API
+// serves the web app, so requests go to the same address. Not set at all: the local API.
+export const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:5156";
 
 // A failed request: the HTTP status, plus the server's own explanation when it sent one
 // ({ message } or { error } in the body)

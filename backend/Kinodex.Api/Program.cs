@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Kinodex.Api.Data;
@@ -23,10 +24,12 @@ builder.Services.AddHttpClient();
 builder.Services.AddScoped<TmdbMatchingService>();
 
 // Jellyfin (docs/design/jellyfin-compare.md): the user's server is a user-typed address, so its
-// connections only go to public addresses, except in local development (a Jellyfin on the home
-// network). Data Protection encrypts the saved API keys, its own keys kept in the database.
+// connections only go to public addresses, except in local development, or self-hosted with
+// Jellyfin:AllowPrivateAddresses on (a Jellyfin on the home network; docs/self-hosting.md). Data
+// Protection encrypts the saved API keys, its own keys kept in the database.
+var allowPrivateJellyfin = PublicAddress.AllowsPrivate(builder.Environment, builder.Configuration);
 builder.Services.AddHttpClient<JellyfinClient>(client => client.Timeout = TimeSpan.FromSeconds(30))
-    .ConfigurePrimaryHttpMessageHandler(() => PublicAddress.Handler(allowPrivate: builder.Environment.IsDevelopment()));
+    .ConfigurePrimaryHttpMessageHandler(() => PublicAddress.Handler(allowPrivate: allowPrivateJellyfin));
 builder.Services.AddDataProtection()
     .SetApplicationName("Kinodex")
     .PersistKeysToDbContext<MovieDbContext>();
@@ -156,6 +159,23 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
     app.MapOpenApi();
 }
 
+// Behind a proxy or tunnel (Railway, a Cloudflare Tunnel when self-hosted) requests arrive as
+// plain HTTP; the proxy's X-Forwarded-Proto says they were HTTPS, so they aren't redirected again.
+// The proxy's address isn't known ahead of time, so any is trusted.
+var forwardedHeaders = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
+forwardedHeaders.KnownIPNetworks.Clear();
+forwardedHeaders.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeaders);
+
+// Self-hosted (docs/self-hosting.md), the API serves the web app too, built into wwwroot by the
+// Dockerfile, so both share one address. Absent otherwise (local development, Railway, the tests).
+var servesWebApp = File.Exists(Path.Combine(app.Environment.WebRootPath ?? "wwwroot", "index.html"));
+if (servesWebApp)
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
+
 // CORS must come before UseHttpsRedirection
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
@@ -181,6 +201,14 @@ app.MapUpcEndpoints();
 app.MapTmdbEndpoints();
 app.MapCollectionListItemEndpoints();
 app.MapJellyfinEndpoints();
+
+// The web app's own pages (/library, /collections?collection=…) are all index.html, which then
+// shows the right one; an unknown /api address stays a 404
+if (servesWebApp)
+{
+    app.MapFallback("/api/{**path}", () => Results.NotFound());
+    app.MapFallbackToFile("index.html");
+}
 
 app.Run();
 

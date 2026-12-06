@@ -1,0 +1,42 @@
+# Kinodex, self-hosted (docs/self-hosting.md): the app and its Postgres database.
+# Copy .env.example to .env and fill it in, then: docker compose up -d --build
+# The app is then at http://localhost:${KINODEX_PORT:-5000}; point a Cloudflare Tunnel (or another
+# HTTPS proxy) at that address to use it from anywhere. The camera scanner needs HTTPS.
+
+services:
+  kinodex:
+    build:
+      context: .
+      args:
+        VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${KINODEX_PORT:-5000}:8080"
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=kinodex;Username=kinodex;Password=${POSTGRES_PASSWORD}"
+      Clerk__Domain: ${CLERK_DOMAIN}
+      Clerk__WebhookSecret: ${CLERK_WEBHOOK_SECRET:-}
+      TMDB_API_KEY: ${TMDB_API_KEY}
+      DATA_PROTECTION_SECRET: ${DATA_PROTECTION_SECRET}
+      Jellyfin__AllowPrivateAddresses: ${JELLYFIN_ALLOW_PRIVATE_ADDRESSES:-false}
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kinodex
+      POSTGRES_USER: kinodex
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - kinodex-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kinodex -d kinodex"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  kinodex-db:
