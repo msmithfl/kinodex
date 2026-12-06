@@ -11,3 +11,4 @@
 .claude
 docs
 backend/Kinodex.Api.Tests
+*.dump

@@ -71,8 +71,11 @@ Copy the data before the app first starts, so it isn't mixed with a fresh empty 
    (`postgres:17` here so you don't need Postgres installed; it must be at least the old server's version.)
 3. Load it into the new one:
    ```
-   docker compose exec -T db pg_restore -U kinodex -d kinodex --no-owner --no-acl < kinodex.dump
+   docker compose cp kinodex.dump db:/tmp/kinodex.dump
+   docker compose exec db pg_restore -U kinodex -d kinodex --no-owner --no-acl /tmp/kinodex.dump
+   docker compose exec db rm /tmp/kinodex.dump
    ```
+   (Copied in rather than piped with `<`, which Windows PowerShell doesn't have.)
 4. Start the app: `docker compose up -d --build`
 
 Once it's working, delete `kinodex.dump` (it's your whole library), and shut down the old host's
@@ -83,7 +86,12 @@ database.
 The data lives in the `kinodex-db` Docker volume. Back it up regularly, e.g. on a schedule:
 
 ```
-docker compose exec -T db pg_dump -U kinodex --format=custom kinodex > kinodex-backup.dump
+docker compose exec -T db pg_dump -U kinodex --format=custom --file=/tmp/kinodex-backup.dump kinodex
+docker compose cp db:/tmp/kinodex-backup.dump kinodex-backup.dump
 ```
 
-Keep copies off the machine (another drive, cloud storage). Restore one as in step 5.3.
+(Don't save it with `>` instead: Windows PowerShell 5.1 rewrites the file as text, and it can't be
+restored.)
+
+Keep copies off the machine (another drive, cloud storage). Restore one into an
+empty database as in step 5.3.

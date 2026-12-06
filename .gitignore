@@ -320,3 +320,6 @@ coverage/
 
 # Optional stylelint cache
 .stylelintcache
+
+# Database dumps and backups (docs/self-hosting.md): the whole library
+*.dump
