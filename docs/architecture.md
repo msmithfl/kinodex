@@ -371,13 +371,21 @@ number, and for a show the seasons it covers. A title can have no copies. Collec
 
 | Setting | Where | Used for |
 |---|---|---|
-| `VITE_API_URL` | frontend build | API address (read in ~25 files) |
+| `VITE_API_URL` | frontend build | API address (`utils/api.ts`); set but empty, the same address as the web app (the self-hosted image, where the API serves it) |
 | `VITE_CLERK_PUBLISHABLE_KEY` | frontend build | Clerk |
 | `DATABASE_URL` / `ConnectionStrings:DefaultConnection` | API | Postgres |
 | `CORS_ORIGINS` | API | Allowed frontend origins |
 | `Clerk:Domain`, `Clerk:WebhookSecret` | API | Token validation; webhook signatures |
 | `DATA_PROTECTION_SECRET` | API | Locks the Data Protection keys (which encrypt saved Jellyfin API keys) before they're stored in the database; 32+ characters, any long random value. Without it Jellyfin connections are turned off (except in local development); changing it means users reconnect Jellyfin (`Services/DataProtectionSecret.cs`) |
 | `TMDB_API_KEY` | API | TMDB, for everyone using this server (`/api/tmdb/v3`, `TmdbMatchingService`): a read access token or an API key |
+| `Jellyfin:AllowPrivateAddresses` | API | Lets Jellyfin connections reach home-network addresses (self-hosted); otherwise only in local development |
+
+**Self-hosted** ([self-hosting.md](self-hosting.md)): `Dockerfile` builds the web app into the
+API's `wwwroot`, which the API then serves (with `index.html` for any non-`/api` page) when it
+finds it there; `docker-compose.yml` adds Postgres and reads these settings from `.env`
+(`.env.example`). On a Synology NAS ([synology.md](synology.md)), `synology/` runs the image published
+to `ghcr.io` from main (`.github/workflows/image.yml`, which also tries it out on pull requests).
+Forwarded headers are trusted, so a tunnel's HTTPS isn't redirected again.
 
 ---
 

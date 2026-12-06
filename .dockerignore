@@ -1,0 +1,14 @@
+# Kept out of the Docker build (Dockerfile): build output, dependencies, secrets, and what the image
+# doesn't need
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+.git
+.github
+.claude
+docs
+backend/Kinodex.Api.Tests
+*.dump

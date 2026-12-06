@@ -13,6 +13,11 @@ public static class PublicAddress
     // Thrown (inside the HttpRequestException) when every address a host resolves to is private
     public class BlockedException(string host) : Exception($"{host} isn't a public address.");
 
+    // Whether private (and plain http) addresses are allowed: in local development, or self-hosted
+    // with Jellyfin:AllowPrivateAddresses on, for a Jellyfin on the home network
+    public static bool AllowsPrivate(IHostEnvironment environment, IConfiguration configuration) =>
+        environment.IsDevelopment() || configuration.GetValue<bool>("Jellyfin:AllowPrivateAddresses");
+
     public static bool IsPublic(IPAddress address)
     {
         if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
@@ -49,7 +54,7 @@ public static class PublicAddress
     }
 
     // An HttpClient handler whose connections only go to public addresses (or anywhere, when
-    // private addresses are allowed: local development, for a Jellyfin on the home network)
+    // private addresses are allowed: AllowsPrivate)
     public static SocketsHttpHandler Handler(bool allowPrivate) => new()
     {
         ConnectCallback = async (context, cancellationToken) =>

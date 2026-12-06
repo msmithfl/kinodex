@@ -1,0 +1,61 @@
+# The self-hosted Docker image (docs/self-hosting.md). Pull requests only check that it builds;
+# main is published to ghcr.io/msmithfl/kinodex, which synology/docker-compose.yml downloads.
+#
+# The Clerk publishable key is built into the web app (it's public: every visitor's browser gets it).
+# It comes from the repository variable VITE_CLERK_PUBLISHABLE_KEY (Settings → Secrets and variables
+# → Actions → Variables).
+name: Image
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_test_check --tag kinodex:check .
+      - name: Run it as the NAS does (the app, importing, backing up)
+        run: bash .github/scripts/check-image.sh
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/msmithfl/kinodex
+      VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.VITE_CLERK_PUBLISHABLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the Clerk key is set
+        run: |
+          if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
+            echo "::error::Set the repository variable VITE_CLERK_PUBLISHABLE_KEY, then run this again."
+            exit 1
+          fi
+      # latest, and one per commit to go back to
+      - name: Build
+        run: >-
+          docker build --build-arg VITE_CLERK_PUBLISHABLE_KEY
+          --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}"
+          --tag "$IMAGE:latest" --tag "$IMAGE:${{ github.sha }}" .
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"

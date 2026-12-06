@@ -112,6 +112,19 @@ public class JellyfinTests(KinodexApiFactory api)
     }
 
     [Fact]
+    public async Task Plain_http_is_accepted_when_self_hosted_with_private_addresses_allowed()
+    {
+        await using var selfHosted = api.WithWebHostBuilder(b => b.UseSetting("Jellyfin:AllowPrivateAddresses", "true"));
+        var client = selfHosted.CreateClient();
+        client.DefaultRequestHeaders.Add(TestAuthHandler.UserHeader, KinodexApiFactory.NewUserId());
+        var url = Add(new Server(Key, "Home Server", [])).Replace("https://", "http://");
+
+        (await ConnectAsync(client, url)).EnsureSuccessStatusCode();
+
+        Assert.Equal(url, (await client.GetJsonAsync("/api/jellyfin")).GetProperty("serverUrl").GetString());
+    }
+
+    [Fact]
     public async Task Compare_sorts_titles_into_only_jellyfin_only_kinodex_and_both()
     {
         var owner = api.ClientFor(KinodexApiFactory.NewUserId());

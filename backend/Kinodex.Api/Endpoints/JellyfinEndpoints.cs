@@ -63,7 +63,8 @@ public static class JellyfinEndpoints
             JellyfinClient jellyfin,
             IDataProtectionProvider protection,
             DataProtectionSecret secret,
-            IHostEnvironment environment) =>
+            IHostEnvironment environment,
+            IConfiguration configuration) =>
         {
             // Keys are only saved once the key ring is locked with a secret outside the database
             // (local development excepted)
@@ -72,8 +73,7 @@ public static class JellyfinEndpoints
                     new { error = $"Jellyfin connections aren't set up on this server ({DataProtectionSecret.SettingName}, {DataProtectionSecret.MinimumLength}+ characters)." },
                     statusCode: StatusCodes.Status503ServiceUnavailable);
 
-            var allowPrivate = environment.IsDevelopment();
-            if (!TryNormalizeUrl(request.ServerUrl, allowPrivate, out var serverUrl, out var urlError))
+            if (!TryNormalizeUrl(request.ServerUrl, PublicAddress.AllowsPrivate(environment, configuration), out var serverUrl, out var urlError))
                 return Results.BadRequest(new { error = urlError });
             var apiKey = request.ApiKey.Trim();
             if (apiKey.Length == 0)
@@ -428,7 +428,7 @@ public static class JellyfinEndpoints
 
     // The server's base address, e.g. "https://jellyfin.example.com" or ".../jellyfin" behind a
     // reverse proxy. https only, so the key isn't sent in the clear, except in local development
-    // (a Jellyfin on the home network). A bare host name gets https:// added.
+    // or self-hosted with Jellyfin:AllowPrivateAddresses on (a Jellyfin on the home network). A bare host name gets https:// added.
     internal static bool TryNormalizeUrl(string? input, bool allowHttp, out string url, out string error)
     {
         url = "";
