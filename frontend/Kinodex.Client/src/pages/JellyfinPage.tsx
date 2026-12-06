@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, ExternalLink, MonitorPlay, RefreshCw } from "lucide-react";
+import { ChevronRight, MonitorPlay, RefreshCw } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,8 +20,8 @@ import {
   useJellyfinStatus,
   useSaveJellyfinLibraries,
 } from "../features/jellyfin/api";
+import JellyfinTitleList from "../features/jellyfin/JellyfinTitleList";
 import UpdateStreamingDialog from "../features/jellyfin/UpdateStreamingDialog";
-import { jellyfinItemUrl } from "../features/jellyfin/urls";
 import type { JellyfinStatus, LibraryComparison } from "../types";
 
 // Jellyfin: connect a server, then compare its libraries with Kinodex (docs/design/jellyfin-compare.md).
@@ -280,32 +280,38 @@ function ComparisonLists({
         {comparison.jellyfinCount.toLocaleString()} on Jellyfin · {comparison.kinodexCount.toLocaleString()} in Kinodex
       </p>
       <Group title="On Jellyfin, not in Kinodex" count={comparison.onlyOnJellyfin.length} defaultOpen>
-        {comparison.onlyOnJellyfin.map((title) => (
-          <Row key={title.id} title={title.title} year={title.year} href={jellyfinItemUrl(serverUrl, title.id)} />
-        ))}
+        <JellyfinTitleList titles={comparison.onlyOnJellyfin} kind={kind} serverUrl={serverUrl} marked={false} />
       </Group>
       <Group title="In Kinodex, not on Jellyfin" count={comparison.onlyInKinodex.length} defaultOpen>
-        {comparison.onlyInKinodex.map((title) => (
-          <Row key={title.id} title={title.title} year={title.year} to={kinodexLink(kind, title.id)} />
-        ))}
+        <ul className="p-1">
+          {comparison.onlyInKinodex.map((title) => (
+            <Row key={title.id} title={title.title} year={title.year} to={kinodexLink(kind, title.id)} />
+          ))}
+        </ul>
       </Group>
       <Group title="In both" count={comparison.inBoth.length}>
-        {comparison.inBoth.map((match) => (
-          <Row
-            key={match.kinodex.id}
-            title={match.kinodex.title}
-            year={match.kinodex.year}
-            to={kinodexLink(kind, match.kinodex.id)}
-            // Matched by title and year rather than TMDB id: worth a glance in case it's wrong
-            note={match.matchedBy === "title" ? "Matched by title" : undefined}
-          />
-        ))}
+        <ul className="p-1">
+          {comparison.inBoth.map((match) => (
+            <Row
+              key={match.kinodex.id}
+              title={match.kinodex.title}
+              year={match.kinodex.year}
+              to={kinodexLink(kind, match.kinodex.id)}
+              // Matched by title and year rather than TMDB id: worth a glance in case it's wrong
+              note={match.matchedBy === "title" ? "Matched by title" : undefined}
+            />
+          ))}
+        </ul>
+      </Group>
+      {/* On Jellyfin but not the user's discs (borrowed, say), so not missing from Kinodex */}
+      <Group title="Don't own" count={comparison.notOwned.length}>
+        <JellyfinTitleList titles={comparison.notOwned} kind={kind} serverUrl={serverUrl} marked />
       </Group>
     </div>
   );
 }
 
-// One of the three lists, folding open and shut
+// One of the lists, folding open and shut
 function Group({
   title,
   count,
@@ -331,48 +337,24 @@ function Group({
         <span className="flex-1">{title}</span>
         <span className="text-muted-foreground tabular-nums">{count}</span>
       </button>
-      {open && count > 0 && <ul className="border-t border-border p-1">{children}</ul>}
+      {open && count > 0 && <div className="border-t border-border">{children}</div>}
     </div>
   );
 }
 
-function Row({
-  title,
-  year,
-  to,
-  href,
-  note,
-}: {
-  title: string;
-  year: number;
-  to?: string;
-  href?: string;
-  note?: string;
-}) {
-  const content = (
-    <>
-      <span className="min-w-0 truncate">{title}</span>
-      {year > 0 && <span className="shrink-0 text-muted-foreground tabular-nums">{year}</span>}
-      {note && (
-        <Badge variant="outline" className="ml-auto shrink-0 font-normal text-muted-foreground">
-          {note}
-        </Badge>
-      )}
-      {href && <ExternalLink className="ml-auto size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-    </>
-  );
-  const className = "flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent";
+// A Kinodex title, opening its drawer
+function Row({ title, year, to, note }: { title: string; year: number; to: string; note?: string }) {
   return (
     <li>
-      {to ? (
-        <Link to={to} className={className}>
-          {content}
-        </Link>
-      ) : (
-        <a href={href} target="_blank" rel="noreferrer" className={className}>
-          {content}
-        </a>
-      )}
+      <Link to={to} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent">
+        <span className="min-w-0 truncate">{title}</span>
+        {year > 0 && <span className="shrink-0 text-muted-foreground tabular-nums">{year}</span>}
+        {note && (
+          <Badge variant="outline" className="ml-auto shrink-0 font-normal text-muted-foreground">
+            {note}
+          </Badge>
+        )}
+      </Link>
     </li>
   );
 }

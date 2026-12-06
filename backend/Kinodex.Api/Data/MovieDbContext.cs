@@ -26,11 +26,14 @@ public class MovieDbContext : DbContext, IDataProtectionKeyContext
     public DbSet<UpcLookup> UpcLookups => Set<UpcLookup>();
     public DbSet<MoviePreset> MoviePresets => Set<MoviePreset>();
     public DbSet<JellyfinConnection> JellyfinConnections => Set<JellyfinConnection>();
+    public DbSet<NotOwnedTitle> NotOwnedTitles => Set<NotOwnedTitle>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<MoviePreset>().HasIndex(p => new { p.UserId, p.Name }).IsUnique();
+
+        modelBuilder.Entity<NotOwnedTitle>().HasIndex(t => t.UserId);
 
         modelBuilder.Entity<CatalogTitle>(title =>
         {

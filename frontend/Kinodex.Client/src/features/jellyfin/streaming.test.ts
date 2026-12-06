@@ -19,6 +19,7 @@ const library = (inBoth: [KinodexTitle, string][], onlyInKinodex: KinodexTitle[]
   })),
   onlyInKinodex,
   onlyOnJellyfin: [],
+  notOwned: [],
   jellyfinCount: inBoth.length,
   kinodexCount: inBoth.length + onlyInKinodex.length,
 });

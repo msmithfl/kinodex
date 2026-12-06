@@ -47,6 +47,27 @@ public class JellyfinCompareTests
     }
 
     [Fact]
+    public void A_dont_own_mark_covers_every_copy_but_not_a_remake()
+    {
+        JellyfinTitle[] jellyfin =
+        [
+            new("hd", "The Thing", 1982, 1091),
+            new("4k", "Thing", 1982, null), // Another copy, without its TMDB id
+            new("remake", "The Thing", 2011, 60935),
+        ];
+
+        var result = Compare([], jellyfin, [new NotOwnedMark("The Thing", 1982, 1091)]);
+
+        Assert.Equal(["hd", "4k"], result.NotOwned.Select(j => j.Id));
+        Assert.Equal(["remake"], result.OnlyOnJellyfin.Select(j => j.Id));
+
+        // Marked before Jellyfin knew its TMDB id
+        Assert.Single(Compare([], [jellyfin[0]], [new NotOwnedMark("The Thing", 1982, null)]).NotOwned);
+        // The same title and year, but known to be different films
+        Assert.Empty(Compare([], [jellyfin[0]], [new NotOwnedMark("The Thing", 1982, 5)]).NotOwned);
+    }
+
+    [Fact]
     public void Two_kinodex_copies_both_match_one_jellyfin_file()
     {
         var result = Compare(

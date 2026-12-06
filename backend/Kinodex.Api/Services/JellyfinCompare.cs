@@ -14,16 +14,24 @@ public static class JellyfinCompare
     // MatchedBy: "tmdb" (the same TMDB id) or "title" (the same title and year)
     public record TitleMatch(KinodexTitle Kinodex, JellyfinTitle Jellyfin, string MatchedBy);
 
+    // A title marked "Don't own" (Models/NotOwnedTitle.cs)
+    public record NotOwnedMark(string Title, int Year, int? TmdbId);
+
+    // NotOwned: on Jellyfin, not in Kinodex, and marked "Don't own", so not in OnlyOnJellyfin.
     // JellyfinCount and KinodexCount: how many titles each side has (Jellyfin's every copy), to
     // check against the server's own counts
     public record LibraryComparison(
         List<JellyfinTitle> OnlyOnJellyfin,
+        List<JellyfinTitle> NotOwned,
         List<KinodexTitle> OnlyInKinodex,
         List<TitleMatch> InBoth,
         int JellyfinCount,
         int KinodexCount);
 
-    public static LibraryComparison Compare(IReadOnlyList<KinodexTitle> kinodex, IReadOnlyList<JellyfinTitle> jellyfin)
+    public static LibraryComparison Compare(
+        IReadOnlyList<KinodexTitle> kinodex,
+        IReadOnlyList<JellyfinTitle> jellyfin,
+        IReadOnlyList<NotOwnedMark>? notOwnedMarks = null)
     {
         var byTmdbId = jellyfin.Where(j => j.TmdbId is not null).ToLookup(j => j.TmdbId!.Value);
         var byTitle = jellyfin.ToLookup(j => TitleKey(j.Title));
@@ -62,18 +70,35 @@ public static class JellyfinCompare
             kinodexByTitle[TitleKey(j.Title)].Any(k => SameYear(k.Year, j.Year) && !DifferentTmdbIds(k, j));
 
         // A film missing from Kinodex is listed once, however many copies the server has
-        var onlyOnJellyfin = jellyfin
+        // (or marked "Don't own", in that list instead)
+        var marks = notOwnedMarks ?? [];
+        var marksByTmdbId = marks.Where(m => m.TmdbId is not null).ToLookup(m => m.TmdbId!.Value);
+        var marksByTitle = marks.ToLookup(m => TitleKey(m.Title));
+        var missing = jellyfin
             .Where(j => !InKinodex(j))
             .DistinctBy(j => j.TmdbId?.ToString() ?? $"{TitleKey(j.Title)}|{j.Year}")
-            .ToList();
+            .OrderBy(j => SortKey(j.Title), StringComparer.InvariantCultureIgnoreCase).ThenBy(j => j.Year)
+            .ToLookup(j =>
+                (j.TmdbId is int tmdbId && marksByTmdbId[tmdbId].Any()) ||
+                marksByTitle[TitleKey(j.Title)].Any(m => IsMarkFor(m, j.Title, j.Year, j.TmdbId)));
 
         return new LibraryComparison(
-            onlyOnJellyfin.OrderBy(j => SortKey(j.Title), StringComparer.InvariantCultureIgnoreCase).ThenBy(j => j.Year).ToList(),
+            missing[false].ToList(),
+            missing[true].ToList(),
             onlyInKinodex.OrderBy(k => SortKey(k.Title), StringComparer.InvariantCultureIgnoreCase).ThenBy(k => k.Year).ToList(),
             inBoth.OrderBy(m => SortKey(m.Kinodex.Title), StringComparer.InvariantCultureIgnoreCase).ThenBy(m => m.Kinodex.Year).ToList(),
             jellyfin.Count,
             kinodex.Count);
     }
+
+    // Whether a "Don't own" mark is for this title: the same TMDB id, or (when either has none) the
+    // same title and year. Stricter about years than the comparison, as both come from Jellyfin, and
+    // a mark that no longer fits only puts the title back in the list, where one that fits too
+    // easily would hide another film.
+    public static bool IsMarkFor(NotOwnedMark mark, string title, int year, int? tmdbId) =>
+        mark.TmdbId is not null && tmdbId is not null
+            ? mark.TmdbId == tmdbId
+            : mark.Year == year && TitleKey(mark.Title) == TitleKey(title);
 
     // Release years can differ by one between sources (a festival premiere, a time zone), and an
     // unknown year (0) matches any

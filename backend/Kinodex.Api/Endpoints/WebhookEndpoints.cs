@@ -146,6 +146,7 @@ public static class WebhookEndpoints
 
                         await db.UserSettings.Where(s => s.UserId == userId).ExecuteDeleteAsync();
                         await db.JellyfinConnections.Where(j => j.UserId == userId).ExecuteDeleteAsync();
+                        await db.NotOwnedTitles.Where(t => t.UserId == userId).ExecuteDeleteAsync();
 
                         db.Users.Remove(user);
                         await db.SaveChangesAsync();

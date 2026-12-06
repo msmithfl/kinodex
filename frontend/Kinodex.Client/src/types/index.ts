@@ -49,6 +49,8 @@ export type MoviePreset = Loosen<Schemas["MoviePreset"], ServerSet>;
 export type JellyfinStatus = Schemas["JellyfinStatus"];
 export type JellyfinComparison = Schemas["JellyfinComparison"];
 export type LibraryComparison = Schemas["LibraryComparison"];
+export type JellyfinTitle = Schemas["JellyfinTitle"];
+export type NotOwnedRequest = Schemas["NotOwnedRequest"];
 export type JellyfinLibrary = Schemas["JellyfinLibrary"];
 export type KinodexTitle = Schemas["KinodexTitle"];
 // Update Streaming (features/jellyfin/streaming.ts)
