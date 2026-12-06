@@ -92,7 +92,8 @@ codebase as the hosted site. Plan:
 2. TMDB calls behind the backend: done (`/api/tmdb`).
 3. The API serving the frontend, a Dockerfile and docker-compose (with Postgres), set up in `.env`:
    done ([self-hosting.md](self-hosting.md)). The Clerk publishable key is still built into the
-   web app, so changing it means a rebuild.
+   web app, so changing it means a rebuild. The image is published from main for a Synology NAS
+   ([synology.md](synology.md)).
 4. Moving off Clerk: self-hosted now still signs in through Clerk (free tier). Next, built-in
    accounts (and optionally OpenID Connect, or Jellyfin sign-in) so an install needs no outside
    account; existing data is keyed by Clerk user id, so it needs a way to carry that over. Not

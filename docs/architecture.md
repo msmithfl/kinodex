@@ -382,7 +382,9 @@ number, and for a show the seasons it covers. A title can have no copies. Collec
 **Self-hosted** ([self-hosting.md](self-hosting.md)): `Dockerfile` builds the web app into the
 API's `wwwroot`, which the API then serves (with `index.html` for any non-`/api` page) when it
 finds it there; `docker-compose.yml` adds Postgres and reads these settings from `.env`
-(`.env.example`). Forwarded headers are trusted, so a tunnel's HTTPS isn't redirected again.
+(`.env.example`). On a Synology NAS ([synology.md](synology.md)), `synology/` runs the image published
+to `ghcr.io` from main (`.github/workflows/image.yml`, which also tries it out on pull requests).
+Forwarded headers are trusted, so a tunnel's HTTPS isn't redirected again.
 
 ---
 

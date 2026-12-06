@@ -1,5 +1,7 @@
 # Self-hosting Kinodex
 
+On a Synology NAS, follow [synology.md](synology.md) instead: nothing to build, and no command line.
+
 Kinodex runs as two containers: the app (the API, which also serves the web app) and Postgres. A
 Cloudflare Tunnel, or any HTTPS reverse proxy, makes it reachable from your phone and away from home.
 Sign-in still goes through Clerk, a hosted service; its free tier is plenty for a household. The

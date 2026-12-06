@@ -1,0 +1,43 @@
+# Kinodex on a Synology NAS (docs/synology.md): a Container Manager project of its own, in the
+# docker/kinodex folder, with .env (from env.example) beside this file. The app is downloaded ready
+# built (.github/workflows/image.yml), not built on the NAS.
+name: kinodex
+
+services:
+  kinodex:
+    image: ghcr.io/msmithfl/kinodex:latest
+    pull_policy: always # Building the project again updates it
+    container_name: kinodex
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${KINODEX_PORT:-7780}:8080"
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=kinodex;Username=kinodex;Password=${POSTGRES_PASSWORD:?Set it in .env}"
+      Clerk__Domain: ${CLERK_DOMAIN:?Set it in .env}
+      Clerk__WebhookSecret: ${CLERK_WEBHOOK_SECRET:-}
+      TMDB_API_KEY: ${TMDB_API_KEY:?Set it in .env}
+      DATA_PROTECTION_SECRET: ${DATA_PROTECTION_SECRET:?Set it in .env}
+
+  # Only the app reaches it: no port on the NAS
+  db:
+    image: postgres:17
+    container_name: kinodex-db # Named in backup.sh and import.sh
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: kinodex
+      POSTGRES_USER: kinodex
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set it in .env}
+    volumes:
+      - kinodex-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U kinodex -d kinodex"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  kinodex-db:
+    name: kinodex-db
