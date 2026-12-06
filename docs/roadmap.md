@@ -38,6 +38,8 @@ from Settings:
 - Connecting a server (address and API key)
 - Comparing its libraries with Kinodex (only on Jellyfin, only in Kinodex, in both), and choosing
   which libraries
+- "Don't own": titles on Jellyfin that aren't the user's discs (borrowed, scanned, given back) marked
+  so they aren't listed as missing from Kinodex
 - Update Streaming: Streaming set from the comparison, after a preview
 - The Jellyfin logo beside TMDB's in the drawers, opening the title in Jellyfin
 - Adding a movie or TV show links it straight away if it's already on Jellyfin

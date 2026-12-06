@@ -873,6 +873,28 @@
         }
       }
     },
+    "/api/jellyfin/not-owned": {
+      "put": {
+        "tags": [
+          "Kinodex.Api"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotOwnedRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/jellyfin/movies/{id}/link": {
       "post": {
         "tags": [
@@ -1377,6 +1399,7 @@
       "LibraryComparison": {
         "required": [
           "onlyOnJellyfin",
+          "notOwned",
           "onlyInKinodex",
           "inBoth",
           "jellyfinCount",
@@ -1385,6 +1408,12 @@
         "type": "object",
         "properties": {
           "onlyOnJellyfin": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JellyfinTitle"
+            }
+          },
+          "notOwned": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/JellyfinTitle"
@@ -1665,6 +1694,52 @@
             }
           },
           "notDuplicate": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NotOwnedMark": {
+        "required": [
+          "title",
+          "year",
+          "tmdbId"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tmdbId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "NotOwnedRequest": {
+        "required": [
+          "kind",
+          "titles",
+          "notOwned"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "titles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotOwnedMark"
+            }
+          },
+          "notOwned": {
             "type": "boolean"
           }
         }

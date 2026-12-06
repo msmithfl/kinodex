@@ -39,6 +39,9 @@ public static class JellyfinEndpoints
     // Linking a title just added: the Jellyfin item it was linked to, or null when it isn't on Jellyfin
     public record JellyfinLinkResult(string? JellyfinItemId);
 
+    // Titles on Jellyfin to mark "Don't own", or unmark. Kind: "movie" or "show" (TitleKinds).
+    public record NotOwnedRequest(string Kind, List<NotOwnedMark> Titles, bool NotOwned);
+
     private const string KeyPurpose = "Kinodex.Jellyfin.ApiKey";
 
     public static void MapJellyfinEndpoints(this IEndpointRouteBuilder app)
@@ -209,11 +212,46 @@ public static class JellyfinEndpoints
                 .Select(s => new KinodexTitle(s.Id, s.Title, s.Year, s.TmdbId, s.IsStreaming, s.JellyfinItemId))
                 .ToListAsync();
 
+            var marks = (await db.NotOwnedTitles.Where(t => t.UserId == userId).ToListAsync())
+                .ToLookup(t => t.Kind, t => new NotOwnedMark(t.Title, t.Year, t.TmdbId));
+
             return Results.Ok(new JellyfinComparison(
-                Compare(movies, TitlesOfType(items, "Movie")),
-                Compare(shows, TitlesOfType(items, "Series")),
+                Compare(movies, TitlesOfType(items, "Movie"), marks[TitleKinds.Movie].ToList()),
+                Compare(shows, TitlesOfType(items, "Series"), marks[TitleKinds.Show].ToList()),
                 DateTime.UtcNow));
         }).Produces<JellyfinComparison>();
+
+        // PUT mark titles on Jellyfin "Don't own" (not discs of the user's, so not missing from
+        // Kinodex), or unmark them. The marks are about what the user owns, not the server, so
+        // disconnecting or changing server keeps them.
+        group.MapPut("/not-owned", async (NotOwnedRequest request, ClaimsPrincipal user, MovieDbContext db) =>
+        {
+            if (!TitleKinds.IsKnown(request.Kind))
+                return Results.BadRequest(new { error = "Kind must be movie or show." });
+            if (request.Titles is not { Count: > 0 } || request.Titles.Any(t => string.IsNullOrWhiteSpace(t?.Title)))
+                return Results.BadRequest(new { error = "Choose the titles to mark." });
+
+            var userId = UserId(user);
+            var saved = await db.NotOwnedTitles.Where(t => t.UserId == userId && t.Kind == request.Kind).ToListAsync();
+            foreach (var title in request.Titles)
+            {
+                var existing = saved
+                    .Where(t => IsMarkFor(new NotOwnedMark(t.Title, t.Year, t.TmdbId), title.Title, title.Year, title.TmdbId))
+                    .ToList();
+                if (!request.NotOwned)
+                {
+                    db.NotOwnedTitles.RemoveRange(existing);
+                }
+                else if (existing.Count == 0)
+                {
+                    var mark = new NotOwnedTitle { UserId = userId, Kind = request.Kind, Title = title.Title, Year = title.Year, TmdbId = title.TmdbId };
+                    db.NotOwnedTitles.Add(mark);
+                    saved.Add(mark);
+                }
+            }
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
 
         // POST link a title just added: finds it on Jellyfin (in the compared libraries) and, when
         // it's there, links it and turns Streaming on, as Update Streaming would. When it isn't,

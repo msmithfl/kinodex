@@ -1179,6 +1179,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jellyfin/not-owned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NotOwnedRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jellyfin/movies/{id}/link": {
         parameters: {
             query?: never;
@@ -1408,6 +1445,7 @@ export interface components {
         };
         LibraryComparison: {
             onlyOnJellyfin: components["schemas"]["JellyfinTitle"][];
+            notOwned: components["schemas"]["JellyfinTitle"][];
             onlyInKinodex: components["schemas"]["KinodexTitle"][];
             inBoth: components["schemas"]["TitleMatch"][];
             /** Format: int32 */
@@ -1482,6 +1520,18 @@ export interface components {
         NotDuplicateRequest: {
             ids: number[];
             notDuplicate: boolean;
+        };
+        NotOwnedMark: {
+            title: string;
+            /** Format: int32 */
+            year: number;
+            /** Format: int32 */
+            tmdbId: null | number;
+        };
+        NotOwnedRequest: {
+            kind: string;
+            titles: components["schemas"]["NotOwnedMark"][];
+            notOwned: boolean;
         };
         ShelfSection: {
             /** Format: int32 */

@@ -397,6 +397,74 @@ public class JellyfinTests(KinodexApiFactory api)
         Assert.Equal(JsonValueKind.Null, created.GetProperty("jellyfinItemId").ValueKind);
     }
 
+    // "Don't own": on Jellyfin, but not a disc of the user's
+
+    private static async Task<HttpResponseMessage> MarkAsync(HttpClient client, string kind, bool notOwned, params (string Title, int Year, int? TmdbId)[] titles) =>
+        await client.PutAsJsonAsync("/api/jellyfin/not-owned",
+            new { kind, titles = titles.Select(t => new { title = t.Title, year = t.Year, tmdbId = t.TmdbId }), notOwned });
+
+    [Fact]
+    public async Task Titles_marked_dont_own_get_their_own_list_until_unmarked()
+    {
+        var userId = KinodexApiFactory.NewUserId();
+        var owner = api.ClientFor(userId);
+        Item[] items =
+        [
+            new Item("j1", "Alien", "Movie", 1979, 348),
+            new Item("j2", "Heat", "Movie", 1995, 949),
+            new Item("j3", "Skate Video", "Movie", 2010), // No TMDB id
+            new Item("j4", "Lost", "Series", 2004, 348), // Movies and shows can share a TMDB id
+        ];
+        (await ConnectAsync(owner, Add(new Server(Key, "Home Server", items)))).EnsureSuccessStatusCode();
+        async Task<(string[] Missing, string[] NotOwned)> ListsAsync(HttpClient client, string kind = "movies")
+        {
+            var lists = (await client.GetJsonAsync("/api/jellyfin/compare")).GetProperty(kind);
+            return (Titles(lists.GetProperty("onlyOnJellyfin")).ToArray(), Titles(lists.GetProperty("notOwned")).ToArray());
+        }
+
+        // Several at once; marking one again changes nothing
+        Assert.Equal(HttpStatusCode.NoContent, (await MarkAsync(owner, "movie", true, ("Alien", 1979, 348), ("Skate Video", 2010, null))).StatusCode);
+        (await MarkAsync(owner, "movie", true, ("Alien", 1979, 348))).EnsureSuccessStatusCode();
+        Assert.Equal(2, await api.WithDbAsync(db => db.NotOwnedTitles.CountAsync(t => t.UserId == userId)));
+
+        var (missing, notOwned) = await ListsAsync(owner);
+        Assert.Equal(["Heat"], missing);
+        Assert.Equal(["Alien", "Skate Video"], notOwned);
+        Assert.Equal(["Lost"], (await ListsAsync(owner, "shows")).Missing);
+
+        // Nobody else's list changes
+        var stranger = api.ClientFor(KinodexApiFactory.NewUserId());
+        (await ConnectAsync(stranger, Add(new Server(Key, "Other Server", items)))).EnsureSuccessStatusCode();
+        (await MarkAsync(stranger, "movie", false, ("Alien", 1979, 348))).EnsureSuccessStatusCode();
+        Assert.Empty((await ListsAsync(stranger)).NotOwned);
+
+        // Kept on another server, where the items' ids differ
+        (await owner.DeleteAsync("/api/jellyfin")).EnsureSuccessStatusCode();
+        (await ConnectAsync(owner, Add(new Server(Key, "New Server", [new Item("x9", "Alien", "Movie", 1979, 348)])))).EnsureSuccessStatusCode();
+        Assert.Equal(["Alien"], (await ListsAsync(owner)).NotOwned);
+
+        // Bought and added: in both, not "Don't own"
+        var alien = await AddMovieAsync(owner, "Alien", 1979, tmdbId: 348);
+        Assert.Empty((await ListsAsync(owner)).NotOwned);
+        (await owner.DeleteAsync($"/api/movies/{alien}")).EnsureSuccessStatusCode();
+        Assert.Equal(["Alien"], (await ListsAsync(owner)).NotOwned);
+
+        (await MarkAsync(owner, "movie", false, ("Alien", 1979, 348))).EnsureSuccessStatusCode();
+        (missing, notOwned) = await ListsAsync(owner);
+        Assert.Equal(["Alien"], missing);
+        Assert.Empty(notOwned);
+    }
+
+    [Fact]
+    public async Task Marking_dont_own_needs_titles_and_a_known_kind()
+    {
+        var owner = api.ClientFor(KinodexApiFactory.NewUserId());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await MarkAsync(owner, "movie", true)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await MarkAsync(owner, "movie", true, (" ", 1979, null))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await MarkAsync(owner, "book", true, ("Alien", 1979, 348))).StatusCode);
+    }
+
     // Linking a title just added (the page asks after every add)
 
     private const string FellowshipItem = "2a1b2c3d4e5f60718293a4b5c6d7e8f9";

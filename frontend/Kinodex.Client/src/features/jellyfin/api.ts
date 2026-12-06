@@ -8,9 +8,11 @@ import type {
   JellyfinStatus,
   JellyfinStreamingResult,
   JellyfinStreamingUpdate,
+  NotOwnedRequest,
 } from "../../types";
 import { movieKeys } from "../movies/api";
 import { tvShowKeys } from "../tvShows/api";
+import { withNotOwned, type NotOwnedChange } from "./notOwned";
 import { withUpdate } from "./streaming";
 
 // Movies and shows carry their Jellyfin items (the drawer's Jellyfin link), which connecting to another server,
@@ -112,6 +114,30 @@ export function useUpdateStreaming() {
         comparison ? withUpdate(comparison, update) : comparison,
       );
       refreshTitles(queryClient);
+    },
+  });
+}
+
+// Marks titles on Jellyfin "Don't own", or unmarks them (features/jellyfin/notOwned.ts)
+export function useMarkNotOwned() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ kind, titles, notOwned }: NotOwnedChange) => {
+      const request: NotOwnedRequest = {
+        kind,
+        titles: titles.map(({ title, year, tmdbId }) => ({ title, year, tmdbId })),
+        notOwned,
+      };
+      return api.put<void>("/jellyfin/not-owned", request);
+    },
+    onSuccess: (_result, change) => {
+      queryClient.setQueryData<JellyfinComparison>(jellyfinKeys.compare, (comparison) =>
+        comparison ? withNotOwned(comparison, change) : comparison,
+      );
+      // A comparison already on its way may have been made without this change: start it again
+      if (queryClient.isFetching({ queryKey: jellyfinKeys.compare }) > 0)
+        queryClient.invalidateQueries({ queryKey: jellyfinKeys.compare });
     },
   });
 }

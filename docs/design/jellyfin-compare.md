@@ -17,10 +17,15 @@ with the hosted site, as long as the Jellyfin server has a public `https` addres
 - **Libraries:** which of the server's libraries to compare (those that can hold movies or
   series; Collections, music, books, photos and playlists aren't listed). Every library to start
   with; a choice is saved with the connection, and connecting to a different server starts it over.
-- **Comparison:** Movies and TV shows, each with three lists:
+- **Comparison:** Movies and TV shows, each with four lists:
   - On Jellyfin, not in Kinodex
   - In Kinodex, not on Jellyfin
   - In both (marked when matched by title rather than TMDB id)
+  - Don't own (on Jellyfin, not in Kinodex, and marked so)
+- **Don't own:** for titles on Jellyfin that aren't the user's discs, e.g. lent to them, scanned and
+  given back. Marking them (one with its row's button, or several ticked) moves them out of "On
+  Jellyfin, not in Kinodex", which is then only what's still to add; Undo puts them back. They're
+  never part of the library, its counts or Stats.
 - **Update Streaming** (a button beside Refresh): sets each title's Streaming from the comparison:
   on for titles on Jellyfin, off for those that aren't. A preview lists what would be turned on and
   off, every title ticked; untick any to leave them as they are (say, a film streamed from
@@ -66,6 +71,12 @@ Update Streaming (when the user presses it) and adding a title change Streaming.
   `TmdbId`). Anything left falls back to title and year: the title compared without case,
   punctuation or a leading A / An / The, the years within one of each other (or either unknown),
   and never two items whose TMDB ids are both set and differ.
+- **"Don't own" marks are kept by TMDB id, title and year** (`NotOwnedTitle`), not Jellyfin's item
+  id, which changes when a file is replaced and differs between copies. A mark fits a title with
+  the same TMDB id, or the same title and exactly the same year when either has none.
+  - They're about what the user owns, not the server, so disconnecting or changing server keeps them.
+  - Adding the title to Kinodex puts it in both, whatever its mark; the mark stays, so deleting
+    it from Kinodex makes it "Don't own" again.
 - **TV is compared by show**, not season, for now.
 - **Streaming is the existing flag, set from Jellyfin**, not replaced by a live Jellyfin check. The
   flag ("Available to stream", beside the HDD number) already meant "ripped", so everything using
@@ -116,13 +127,16 @@ Update Streaming (when the user presses it) and adding a title change Streaming.
 | Where | What |
 |---|---|
 | `Models/JellyfinConnection.cs` | One row per user: address, encrypted key, server name and version |
+| `Models/NotOwnedTitle.cs` | A title marked "Don't own": kind, TMDB id, title, year |
 | `Services/JellyfinClient.cs` | The two Jellyfin calls, with plain error messages |
 | `Services/PublicAddress.cs` | The public-address check, applied at connection time |
 | `Services/JellyfinCompare.cs` | The matching (no I/O, unit tested) |
-| `Endpoints/JellyfinEndpoints.cs` | `GET/PUT/DELETE /api/jellyfin` (status, connect, disconnect), `GET/PUT /api/jellyfin/libraries` (which to compare), `GET /api/jellyfin/compare`, `POST /api/jellyfin/streaming` (Update Streaming), `POST /api/jellyfin/movies/{id}/link` and `/shows/{id}/link` (a title just added) |
+| `Endpoints/JellyfinEndpoints.cs` | `GET/PUT/DELETE /api/jellyfin` (status, connect, disconnect), `GET/PUT /api/jellyfin/libraries` (which to compare), `GET /api/jellyfin/compare`, `PUT /api/jellyfin/not-owned` (mark or unmark "Don't own"), `POST /api/jellyfin/streaming` (Update Streaming), `POST /api/jellyfin/movies/{id}/link` and `/shows/{id}/link` (a title just added) |
 | `Movie.JellyfinItemId`, `TvShow.JellyfinItemId` | The title's Jellyfin item, for the drawer's Jellyfin link; null when not linked |
 | `features/jellyfin/api.ts` | React Query hooks |
 | `features/jellyfin/streaming.ts` | Update Streaming's plan and request, worked out from the comparison (no I/O, unit tested) |
+| `features/jellyfin/notOwned.ts` | Moves titles between the lists once marked (no I/O, unit tested) |
+| `features/jellyfin/JellyfinTitleList.tsx` | The two lists of Jellyfin-only titles, with ticks, Don't own and Undo |
 | `features/jellyfin/UpdateStreamingDialog.tsx` | The preview |
 | `features/jellyfin/JellyfinLink.tsx` | The Jellyfin logo beside TMDB's in the drawers |
 | `pages/JellyfinPage.tsx` | The page |

@@ -57,6 +57,9 @@ public class WebhookTests(KinodexApiFactory api)
             hdDriveNumber = 0,
         })).EnsureSuccessStatusCode();
         Assert.True(await api.WithDbAsync(db => db.MoviePresets.AnyAsync(p => p.UserId == userId)));
+        (await client.PutAsJsonAsync("/api/jellyfin/not-owned",
+            new { kind = "movie", titles = new[] { new { title = "Alien", year = 1979, tmdbId = 348 } }, notOwned = true })).EnsureSuccessStatusCode();
+        Assert.True(await api.WithDbAsync(db => db.NotOwnedTitles.AnyAsync(t => t.UserId == userId)));
 
         var deleted = await PostSignedAsync(UserEvent("user.deleted", userId));
 
@@ -64,6 +67,7 @@ public class WebhookTests(KinodexApiFactory api)
         Assert.False(await api.WithDbAsync(db => db.Users.AnyAsync(u => u.Id == userId)));
         Assert.False(await api.WithDbAsync(db => db.Movies.AnyAsync(m => m.UserId == userId)));
         Assert.False(await api.WithDbAsync(db => db.MoviePresets.AnyAsync(p => p.UserId == userId)));
+        Assert.False(await api.WithDbAsync(db => db.NotOwnedTitles.AnyAsync(t => t.UserId == userId)));
     }
 
     private static string UserEvent(string type, string userId) => JsonSerializer.Serialize(new

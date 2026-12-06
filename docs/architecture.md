@@ -52,7 +52,7 @@ Kinodex/
         collections/      CollectionDetail (drawer), CollectionChecklist
         duplicates/       Merge duplicates: finding them and the preview (duplicates.ts, MergeDuplicatesDialog), its Settings row
         shelfSections/    (hooks only)
-        jellyfin/         the Jellyfin connection and comparison hooks, Update Streaming (streaming.ts, UpdateStreamingDialog), the drawers' Jellyfin link (JellyfinLink)
+        jellyfin/         the Jellyfin connection and comparison hooks, Update Streaming (streaming.ts, UpdateStreamingDialog), "Don't own" (notOwned.ts, JellyfinTitleList), the drawers' Jellyfin link (JellyfinLink)
       types/index.ts    shared TypeScript types, derived from the generated ones
       types/api.generated.ts  generated from the API's OpenAPI description (npm run gen:api); don't edit
       types/openapi.json      the description it was generated from (checked by a backend test)
@@ -99,7 +99,7 @@ the `useSettings()` hook (shared cache).
 | `/stats` | `Stats`: charts and breakdowns | Core |
 | `/settings` | `Settings`: Dashboard (Collecting since: the year you joined, or one from 1950 on); collection completion rings; Add Movie presets (rename, delete; `features/movies/MoviePresetSettings.tsx`); Duplicates (movies or shows with the same TMDB id: a preview, every one ticked, then merged into the oldest entry; or marked Not a duplicate, which lists it under Kept separate with Undo and leaves it out of the count; `features/duplicates`) | Core |
 | `/export` | `CsvExport`: the library CSV (movies and TV shows, one file) export/import, Letterboxd import (movies) | Core |
-| `/jellyfin` | `JellyfinPage`: connect a Jellyfin server (address + API key), then compare its movies and series with Kinodex (only on Jellyfin, only in Kinodex, in both). Update Streaming sets each title's Streaming from the comparison, after a preview, and links titles to their Jellyfin items (the Jellyfin logo beside TMDB's in the drawers). Reached from Settings for now (`docs/design/jellyfin-compare.md`) | New |
+| `/jellyfin` | `JellyfinPage`: connect a Jellyfin server (address + API key), then compare its movies and series with Kinodex (only on Jellyfin, only in Kinodex, in both). Titles only on Jellyfin can be marked "Don't own" (borrowed discs), which gives them a list of their own. Update Streaming sets each title's Streaming from the comparison, after a preview, and links titles to their Jellyfin items (the Jellyfin logo beside TMDB's in the drawers). Reached from Settings for now (`docs/design/jellyfin-compare.md`) | New |
 | `/sign-in`, `/sign-up` | Clerk pages | Public |
 | anything else | Redirects to `/` (including the removed shelf, lending and Match Movies pages) | Redirect |
 
@@ -333,7 +333,7 @@ All groups require sign-in unless noted; "owned" means every query is filtered b
 | `/api/movie-presets` | list, create, update, delete (names unique per user; every Add Movie field TMDB does not fill in, purchase date optional) | Owned | `features/movies/presets.ts`; Add Movie modal picks and saves them |
 | `/api/upc/lookup/{upc}` | product title + images | Shared cache (`UpcLookups`), not per user | Product image picker |
 | `/api/tmdb/v3/{path}` | TMDB's reply for the app's TMDB requests (searches, a title's images, a TV show's details); others are refused | Signed in; not per user | `utils/tmdbApi.ts` (`useTmdb`) |
-| `/api/jellyfin` | get (never the key), connect (checks address + key against the server first), disconnect; `/libraries` lists the server's libraries and saves which to compare (all by default); `/compare` matches the server's movies and series with the user's by TMDB id, then title + year; `/streaming` saves Update Streaming's changes (Streaming and the Jellyfin item, per title); `/movies/{id}/link` and `/shows/{id}/link` look for a title just added on Jellyfin and link it if found (Streaming on, never off). Changing server or disconnecting forgets the titles' Jellyfin items | Owned; the key is encrypted (Data Protection, keys in `DataProtectionKeys`); production only connects to public `https` addresses (`PublicAddress`) | `features/jellyfin/api.ts`, `/jellyfin` page, the Add movie / Add TV show modals |
+| `/api/jellyfin` | get (never the key), connect (checks address + key against the server first), disconnect; `/libraries` lists the server's libraries and saves which to compare (all by default); `/compare` matches the server's movies and series with the user's by TMDB id, then title + year; `/not-owned` marks or unmarks titles "Don't own" (kept when the server changes); `/streaming` saves Update Streaming's changes (Streaming and the Jellyfin item, per title); `/movies/{id}/link` and `/shows/{id}/link` look for a title just added on Jellyfin and link it if found (Streaming on, never off). Changing server or disconnecting forgets the titles' Jellyfin items | Owned; the key is encrypted (Data Protection, keys in `DataProtectionKeys`); production only connects to public `https` addresses (`PublicAddress`) | `features/jellyfin/api.ts`, `/jellyfin` page, the Add movie / Add TV show modals |
 | `/api/webhooks/clerk` | user created/updated/deleted | **No sign-in**; verified by Svix signature | Clerk |
 
 ### Data model
@@ -344,7 +344,8 @@ User (Clerk id) ─── owns (by UserId string) ──┬─ Title: Movie or T
                                                ├─ Collection ── CollectionListItem (checklist; Kind "movie"/"show")
                                                ├─ ShelfSection
                                                ├─ UserSettings
-                                               └─ JellyfinConnection (server address, encrypted API key)
+                                               ├─ JellyfinConnection (server address, encrypted API key)
+                                               └─ NotOwnedTitle (on Jellyfin, marked "Don't own"; Kind "movie"/"show")
 Shared (not per user): UpcLookup (UPC → product images)
 ```
 
